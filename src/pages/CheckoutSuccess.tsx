@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { CheckCircle, Loader2, AlertTriangle } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
 import { verifyStripeCheckout } from '@/lib/stripe';
+import { verifyPaystackTransaction } from '@/lib/paystack';
 import { trackPurchase } from '@/lib/analytics';
 
 type VerifyState = 'verifying' | 'success' | 'failed';
@@ -12,8 +13,11 @@ type VerifyState = 'verifying' | 'success' | 'failed';
 const CheckoutSuccess = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  // Stripe redirects back with the Checkout Session id.
-  const reference = searchParams.get('session_id');
+  // Provider is inferred from the callback params: Stripe returns ?session_id=…, Paystack
+  // returns ?reference=…&trxref=…. Whichever is present tells us how to verify the order.
+  const stripeSessionId = searchParams.get('session_id');
+  const paystackReference = searchParams.get('reference') || searchParams.get('trxref');
+  const reference = stripeSessionId || paystackReference;
   const { items, clearCart } = useCart();
   const [state, setState] = useState<VerifyState>('verifying');
   const [errorMessage, setErrorMessage] = useState('');
@@ -32,11 +36,15 @@ const CheckoutSuccess = () => {
     // Actively confirms the order was recorded, rather than trusting that the webhook
     // fired — closes the gap where a webhook failure would otherwise leave a customer
     // who was actually charged with no order in the system.
-    verifyStripeCheckout(reference)
+    const verify = stripeSessionId
+      ? verifyStripeCheckout(stripeSessionId)
+      : verifyPaystackTransaction(paystackReference!);
+
+    verify
       .then((verification) => {
-        // Stripe returns the charged amount in cents.
+        // Stripe reports the charged amount in cents, Paystack in kobo — both /100.
         trackPurchase(
-          verification.sessionId,
+          reference,
           items.map((item) => ({
             item_id: String(item.id),
             item_name: item.name,

@@ -7,9 +7,10 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { useCurrency } from '@/contexts/CurrencyContext';
+import { useCurrency, getPaymentPlan } from '@/contexts/CurrencyContext';
 import { useLiveExchangeRates } from '@/hooks/useLiveExchangeRate';
 import { createStripeCheckout, redirectToStripeCheckout } from '@/lib/stripe';
+import { initializePaystackTransaction } from '@/lib/paystack';
 import { getDHLRates, formatDeliveryEstimate } from '@/lib/dhl';
 import { getTopshipRates } from '@/lib/topship';
 import { Loader2, Package, Truck, Tag } from 'lucide-react';
@@ -67,6 +68,8 @@ const Checkout = () => {
   const { currency, getPrice, formatAsCurrency } = useCurrency();
   const { data: rates, isLoading: ratesLoading } = useLiveExchangeRates();
   const { toast } = useToast();
+  // azach.ng → Paystack/NGN, azach.ca → Stripe/USD. Settlement is fixed by domain.
+  const payment = getPaymentPlan();
   const [loading, setLoading] = useState(false);
   const [loadingShipping, setLoadingShipping] = useState(false);
   const [shippingRates, setShippingRates] = useState<CheckoutShippingRate[]>([]);
@@ -282,9 +285,9 @@ const Checkout = () => {
     setDiscountError('');
   };
 
-  // Waiting on the live rate before we can safely show/charge a non-NGN order.
-  // Any non-USD browsing currency needs the live rate to compute the USD charge.
-  const ratePending = currency !== 'USD' && ratesLoading;
+  // Only the Stripe path converts to USD, so only it can be blocked on the live rate.
+  // Paystack charges NGN base prices directly and never needs an exchange rate.
+  const ratePending = payment.provider === 'stripe' && currency !== 'USD' && ratesLoading;
 
   useEffect(() => {
     // Redirect to cart if empty
@@ -347,8 +350,36 @@ const Checkout = () => {
 
       setLoading(true);
 
-      // Cart items priced in USD for the actual Stripe charge — converted from whatever
-      // currency the order was shown in at the live rate.
+      if (payment.provider === 'paystack') {
+        // azach.ng: charge NGN directly off the base prices via Paystack. No FX — the
+        // display currency a shopper may have toggled to doesn't affect settlement.
+        const cartItems = items.map(item => ({
+          id: item.id,
+          name: item.name,
+          price: item.price, // NGN base price
+          quantity: item.quantity,
+          image: item.image,
+          size: item.size,
+        }));
+
+        const checkout = await initializePaystackTransaction(
+          cartItems,
+          user.id, // anonymous or authenticated
+          shippingAddress.email,
+          'NGN',
+          shippingAddress,
+          shippingCostNGN,
+          appliedDiscount?.code,
+          selectedShippingRate?.provider,
+          selectedShippingRate?.code
+        );
+
+        window.location.href = checkout.authorization_url;
+        return;
+      }
+
+      // azach.ca: cart items priced in USD for the actual Stripe charge — converted from
+      // whatever currency the order was shown in at the live rate.
       const cartItems = items.map(item => ({
         id: item.id,
         name: item.name,
@@ -653,9 +684,9 @@ const Checkout = () => {
                     <span>Total</span>
                     <span>{formatAsCurrency(totalDisplay, currency)}</span>
                   </div>
-                  {currency !== 'NGN' && (
+                  {currency !== payment.chargeCurrency && (
                     <p className="text-xs text-muted-foreground text-center pt-1">
-                      Charged to your card in Naira at the current exchange rate.
+                      Charged to your card in {payment.chargeCurrency === 'NGN' ? 'Naira' : 'US Dollars'} at the current exchange rate.
                     </p>
                   )}
                 </div>
@@ -683,7 +714,7 @@ const Checkout = () => {
                 </Button>
 
                 <p className="text-center text-xs text-muted-foreground mt-4">
-                  Secure payment powered by Stripe. Your payment information is encrypted and secure.
+                  Secure payment powered by {payment.provider === 'paystack' ? 'Paystack' : 'Stripe'}. Your payment information is encrypted and secure.
                 </p>
               </div>
             </div>

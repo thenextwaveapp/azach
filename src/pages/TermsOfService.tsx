@@ -24,15 +24,16 @@ const TermsOfService = () => {
           <h2 className="text-2xl font-semibold mt-10 mb-3">1. Products &amp; Pricing</h2>
           <p className="text-muted-foreground">
             We make reasonable efforts to display product details, pricing, and availability accurately.
-            Prices in Nigeria are charged in Naira (NGN); prices shown on azach.ca in other currencies are
-            for display only and converted to NGN at checkout using the live exchange rate, since payments
-            are settled in NGN. We reserve the right to correct pricing or listing errors, cancel affected
+            Orders on azach.ng are charged in Naira (NGN). Orders on azach.ca are settled in US Dollars (USD);
+            amounts shown in other currencies are for display only and converted from USD at the live exchange
+            rate at checkout. We reserve the right to correct pricing or listing errors, cancel affected
             orders, and issue a full refund if that happens.
           </p>
 
           <h2 className="text-2xl font-semibold mt-10 mb-3">2. Orders &amp; Payment</h2>
           <p className="text-muted-foreground">
-            All payments are processed securely by Stripe. Placing an order is an offer to purchase, which
+            All payments are processed securely by Paystack (for orders on azach.ng) and Stripe (for orders on
+            azach.ca). Placing an order is an offer to purchase, which
             we accept once payment is confirmed. Stock is reserved for a short window while you complete
             checkout; if payment isn't completed in time, the reservation is released and the item may sell
             out. Fraudulent, duplicate, or abusive use of promotional/discount codes may result in order
@@ -41,8 +42,8 @@ const TermsOfService = () => {
 
           <h2 className="text-2xl font-semibold mt-10 mb-3">3. Shipping</h2>
           <p className="text-muted-foreground">
-            Orders are shipped via DHL Express. Delivery estimates shown at checkout are provided by DHL and
-            are not guaranteed. Customs duties or import taxes on international orders are the customer's
+            Orders are shipped via DHL Express or Topship, depending on the option selected at checkout.
+            Delivery estimates shown at checkout are provided by the carrier and are not guaranteed. Customs duties or import taxes on international orders are the customer's
             responsibility unless stated otherwise.
           </p>
 

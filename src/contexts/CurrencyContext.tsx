@@ -42,6 +42,16 @@ export function isNaijaSite(): boolean {
   return typeof window !== "undefined" && window.location.hostname.endsWith("azach.ng");
 }
 
+export type PaymentProvider = "paystack" | "stripe";
+
+// Gateway and settlement currency for a checkout, fixed by domain. azach.ng settles NGN
+// through Paystack; azach.ca settles USD through Stripe, whose account cannot settle NGN.
+export function getPaymentPlan(): { provider: PaymentProvider; chargeCurrency: "NGN" | "USD" } {
+  return isNaijaSite()
+    ? { provider: "paystack", chargeCurrency: "NGN" }
+    : { provider: "stripe", chargeCurrency: "USD" };
+}
+
 // A handful of major markets get their own currency purely for display; everyone else
 // (and Nigeria itself, when detected on the non-.ng domain) defaults to USD.
 function countryToCurrency(countryCode: string | undefined, allowNGN: boolean): CurrencyCode {
