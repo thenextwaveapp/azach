@@ -14,7 +14,7 @@ const TermsOfService = () => {
       <div className="container mx-auto px-4 py-16">
         <div className="max-w-3xl mx-auto prose prose-neutral">
           <h1 className="text-4xl font-semibold mb-2">Terms of Service</h1>
-          <p className="text-sm text-muted-foreground mb-10">Last updated: July 2026</p>
+          <p className="text-sm text-muted-foreground mb-10">Last updated: November 2026</p>
 
           <p className="text-muted-foreground">
             These Terms govern your use of azach.ng and azach.ca, operated by AZACH Creative Company ("AZACH",

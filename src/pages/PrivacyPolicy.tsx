@@ -13,7 +13,7 @@ const PrivacyPolicy = () => {
       <div className="container mx-auto px-4 py-16">
         <div className="max-w-3xl mx-auto prose prose-neutral">
           <h1 className="text-4xl font-semibold mb-2">Privacy Policy</h1>
-          <p className="text-sm text-muted-foreground mb-10">Last updated: July 2026</p>
+          <p className="text-sm text-muted-foreground mb-10">Last updated: November 2026</p>
 
           <p className="text-muted-foreground">
             AZACH Creative Company ("AZACH", "we", "us", "our") operates azach.ng and azach.ca. This policy
