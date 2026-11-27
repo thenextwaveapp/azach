@@ -5,14 +5,23 @@ import { supabase } from '@/lib/supabase';
  * egress down since source uploads (phone camera JPEGs, screenshot PNGs) are often
  * several MB while an equivalent WebP is a fraction of the size.
  */
-async function convertToWebP(file: File, quality = 0.82): Promise<Blob> {
+async function convertToWebP(file: File, quality = 0.82, maxDimension = 2000): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
+
+  // Downscale so the longest edge is at most maxDimension before encoding. Phone/camera
+  // uploads are commonly 3000-5000px — far more than any display needs — and storing them
+  // full-res wastes storage and burns egress on every view. Scale is clamped to 1 so we
+  // never upscale a smaller source.
+  const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+  const width = Math.round(bitmap.width * scale);
+  const height = Math.round(bitmap.height * scale);
+
   const canvas = document.createElement('canvas');
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas not supported in this browser');
-  ctx.drawImage(bitmap, 0, 0);
+  ctx.drawImage(bitmap, 0, 0, width, height);
 
   return new Promise((resolve, reject) => {
     canvas.toBlob(
