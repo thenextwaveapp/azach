@@ -369,16 +369,16 @@ const Checkout = () => {
         return;
       }
 
-      // TEMPORARY: Commented out for testing
-      // Validate shipping rate selected
-      // if (!selectedShippingRate) {
-      //   toast({
-      //     title: 'No shipping method selected',
-      //     description: 'Please wait for shipping rates to load or select a shipping method.',
-      //     variant: 'destructive',
-      //   });
-      //   return;
-      // }
+      // A shipping method must be selected — if a destination returns no rates
+      // (some locations have none), the customer cannot proceed to payment.
+      if (!selectedShippingRate) {
+        toast({
+          title: 'No shipping method available',
+          description: 'We couldn’t find a delivery option for this address. Please check your city/address or try a different one.',
+          variant: 'destructive',
+        });
+        return;
+      }
 
       setLoading(true);
 
@@ -674,10 +674,17 @@ const Checkout = () => {
                         </div>
                       ))}
                     </div>
+                  ) : shippingAddress.city ? (
+                    // A destination was entered but Topship returned no rates for it.
+                    <div className="p-6 bg-destructive/10 border border-destructive/30 rounded-lg text-center text-destructive">
+                      <Package className="w-8 h-8 mx-auto mb-2 opacity-70" />
+                      <p className="font-medium">No delivery options for this location</p>
+                      <p className="text-sm mt-1">We can’t ship to this address yet. Please try a different city or address — you can’t continue to payment until a delivery option is available.</p>
+                    </div>
                   ) : (
                     <div className="p-6 bg-muted rounded-lg text-center text-muted-foreground">
                       <Package className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                      <p>Enter your postal code to see shipping options</p>
+                      <p>Enter your delivery address to see shipping options</p>
                     </div>
                   )}
                 </div>
@@ -795,7 +802,7 @@ const Checkout = () => {
                   size="lg"
                   className="w-full mt-6"
                   onClick={handleCheckout}
-                  disabled={loading || loadingShipping || authLoading || ratePending || !user?.id}
+                  disabled={loading || loadingShipping || authLoading || ratePending || !user?.id || !selectedShippingRate}
                 >
                   {loading ? (
                     <>
