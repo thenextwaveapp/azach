@@ -5,6 +5,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
 import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCurrency, getPaymentPlan } from '@/contexts/CurrencyContext';
@@ -13,8 +16,8 @@ import { createStripeCheckout, redirectToStripeCheckout } from '@/lib/stripe';
 import { initializePaystackTransaction } from '@/lib/paystack';
 // DHL temporarily disabled at checkout — re-import alongside re-enabling the rate fetch below.
 // import { getDHLRates, formatDeliveryEstimate } from '@/lib/dhl';
-import { getTopshipRates } from '@/lib/topship';
-import { Loader2, Package, Truck, Tag } from 'lucide-react';
+import { getTopshipRates, getTopshipStates, getTopshipCities, TopshipState } from '@/lib/topship';
+import { Loader2, Package, Truck, Tag, Check, ChevronsUpDown } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabase';
 import { getFunctionErrorMessage } from '@/lib/functionError';
@@ -80,6 +83,11 @@ const Checkout = () => {
   const [appliedDiscount, setAppliedDiscount] = useState<{ code: string; percentOff: number; appliesTo: string } | null>(null);
   const [discountError, setDiscountError] = useState('');
   const [applyingDiscount, setApplyingDiscount] = useState(false);
+  // Nigerian state/city lists from Topship — used to lock those fields to values
+  // Topship accepts (NG deliveries only). Empty for every other destination.
+  const [ngStates, setNgStates] = useState<TopshipState[]>([]);
+  const [ngCities, setNgCities] = useState<string[]>([]);
+  const [cityPickerOpen, setCityPickerOpen] = useState(false);
   const [shippingAddress, setShippingAddress] = useState<ShippingAddress>({
     email: (!isAnonymous && user?.email) ? user.email : '',
     fullName: '',
@@ -117,11 +125,30 @@ const Checkout = () => {
     setPreviousCountry(shippingAddress.country);
   }, [shippingAddress.country]);
 
+  // Load Topship's Nigerian state/city lists the first time NG is selected, so the
+  // state and city fields become dropdowns locked to values Topship accepts.
+  useEffect(() => {
+    if (shippingAddress.country !== 'NG' || ngStates.length > 0) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const [states, cities] = await Promise.all([getTopshipStates(), getTopshipCities()]);
+        if (!cancelled) {
+          setNgStates(states);
+          setNgCities(cities);
+        }
+      } catch (error) {
+        console.error('Error loading Topship locations:', error);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [shippingAddress.country, ngStates.length]);
+
   // Fetch shipping rates when destination changes
   useEffect(() => {
     const fetchShippingRates = async () => {
-      // Topship quotes on city + country; DHL additionally needs a postal code.
-      if (!shippingAddress.country || !shippingAddress.city || !shippingAddress.postalCode || items.length === 0) return;
+      // Topship quotes on city + country only — no postal code needed.
+      if (!shippingAddress.country || !shippingAddress.city || items.length === 0) return;
 
       setLoadingShipping(true);
       setShippingRates([]);
@@ -203,7 +230,7 @@ const Checkout = () => {
     // Debounce shipping rate fetch
     const timeoutId = setTimeout(fetchShippingRates, 800);
     return () => clearTimeout(timeoutId);
-  }, [shippingAddress.country, shippingAddress.postalCode, shippingAddress.city, items]);
+  }, [shippingAddress.country, shippingAddress.city, items]);
 
   const totalItems = getTotalItems();
 
@@ -330,9 +357,10 @@ const Checkout = () => {
       }
 
       // Validate shipping address
+      // Postal code is optional — Topship (our only courier) doesn't use it.
       if (!shippingAddress.email || !shippingAddress.fullName || !shippingAddress.phone ||
           !shippingAddress.address || !shippingAddress.city || !shippingAddress.state ||
-          !shippingAddress.postalCode || !shippingAddress.country) {
+          !shippingAddress.country) {
         toast({
           title: 'Missing information',
           description: 'Please fill in all required shipping address fields.',
@@ -504,33 +532,100 @@ const Checkout = () => {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <Label htmlFor="city">City *</Label>
-                    <Input
-                      id="city"
-                      value={shippingAddress.city}
-                      onChange={(e) => setShippingAddress({ ...shippingAddress, city: e.target.value })}
-                      placeholder="Lagos"
-                      required
-                    />
+                    {shippingAddress.country === 'NG' ? (
+                      // Nigeria: lock to Topship's city list (searchable) so we send an exact match.
+                      <Popover open={cityPickerOpen} onOpenChange={setCityPickerOpen}>
+                        <PopoverTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            role="combobox"
+                            aria-expanded={cityPickerOpen}
+                            className="w-full justify-between font-normal"
+                            disabled={ngCities.length === 0}
+                          >
+                            <span className={cn('truncate', !shippingAddress.city && 'text-muted-foreground')}>
+                              {shippingAddress.city || (ngCities.length === 0 ? 'Loading cities…' : 'Select city')}
+                            </span>
+                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                          <Command>
+                            <CommandInput placeholder="Search city…" />
+                            <CommandList>
+                              <CommandEmpty>No matching city.</CommandEmpty>
+                              <CommandGroup>
+                                {ngCities.map((city) => (
+                                  <CommandItem
+                                    key={city}
+                                    value={city}
+                                    onSelect={() => {
+                                      // Use the closure value — cmdk lowercases the onSelect arg,
+                                      // but Topship needs the exact (uppercase) cityName.
+                                      setShippingAddress({ ...shippingAddress, city });
+                                      setCityPickerOpen(false);
+                                    }}
+                                  >
+                                    <Check
+                                      className={cn(
+                                        'mr-2 h-4 w-4',
+                                        shippingAddress.city === city ? 'opacity-100' : 'opacity-0'
+                                      )}
+                                    />
+                                    {city}
+                                  </CommandItem>
+                                ))}
+                              </CommandGroup>
+                            </CommandList>
+                          </Command>
+                        </PopoverContent>
+                      </Popover>
+                    ) : (
+                      <Input
+                        id="city"
+                        value={shippingAddress.city}
+                        onChange={(e) => setShippingAddress({ ...shippingAddress, city: e.target.value })}
+                        placeholder="Lagos"
+                        required
+                      />
+                    )}
                   </div>
                   <div>
                     <Label htmlFor="state">State/Province *</Label>
-                    <Input
-                      id="state"
-                      value={shippingAddress.state}
-                      onChange={(e) => setShippingAddress({ ...shippingAddress, state: e.target.value })}
-                      placeholder="Lagos"
-                      required
-                    />
+                    {shippingAddress.country === 'NG' ? (
+                      // Nigeria: lock to Topship's state list.
+                      <Select
+                        value={shippingAddress.state}
+                        onValueChange={(value) => setShippingAddress({ ...shippingAddress, state: value })}
+                      >
+                        <SelectTrigger id="state">
+                          <SelectValue placeholder={ngStates.length === 0 ? 'Loading states…' : 'Select state'} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {ngStates.map((s) => (
+                            <SelectItem key={s.code} value={s.name}>{s.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Input
+                        id="state"
+                        value={shippingAddress.state}
+                        onChange={(e) => setShippingAddress({ ...shippingAddress, state: e.target.value })}
+                        placeholder="Lagos"
+                        required
+                      />
+                    )}
                   </div>
                 </div>
                 <div>
-                  <Label htmlFor="postalCode">Postal Code *</Label>
+                  <Label htmlFor="postalCode">Postal Code (optional)</Label>
                   <Input
                     id="postalCode"
                     value={shippingAddress.postalCode}
                     onChange={(e) => setShippingAddress({ ...shippingAddress, postalCode: e.target.value })}
                     placeholder="100001"
-                    required
                   />
                 </div>
               </div>

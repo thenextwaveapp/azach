@@ -50,6 +50,35 @@ export interface TopshipTrackingInfo {
   destination: string;
 }
 
+export interface TopshipState {
+  name: string; // e.g. "Lagos" — send this verbatim as the shipping state
+  code: string; // e.g. "LOS"
+}
+
+/**
+ * Nigerian states Topship recognises. Used to lock the checkout state field so
+ * we only ever send values Topship accepts.
+ */
+export const getTopshipStates = async (): Promise<TopshipState[]> => {
+  const res = await invokeFunction<any>('topship-locations', { resource: 'states', countryCode: 'NG' });
+  const list = Array.isArray(res?.data) ? res.data : [];
+  return list
+    .map((s: any) => ({ name: s.name, code: s.code }))
+    .filter((s: TopshipState) => !!s.name);
+};
+
+/**
+ * Nigerian cities Topship recognises (country-wide, ~1,400 entries, not grouped
+ * by state). Returns the exact cityName strings to populate a searchable field —
+ * sending one of these verbatim is what keeps rate quotes from failing.
+ */
+export const getTopshipCities = async (): Promise<string[]> => {
+  const res = await invokeFunction<any>('topship-locations', { resource: 'cities', countryCode: 'NG' });
+  const list = Array.isArray(res?.data) ? res.data : [];
+  const names = list.map((c: any) => c.cityName).filter(Boolean);
+  return Array.from(new Set(names)).sort();
+};
+
 export const getTopshipRates = async (
   request: TopshipRateRequest
 ): Promise<TopshipRateResponse> => {
