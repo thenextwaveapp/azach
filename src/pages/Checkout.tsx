@@ -533,20 +533,22 @@ const Checkout = () => {
                   <div>
                     <Label htmlFor="state">State/Province *</Label>
                     {shippingAddress.country === 'NG' ? (
-                      // Nigeria: lock to Topship's state list.
-                      <Select
+                      // Nigeria: a native <select> locked to Topship's state list — the OS
+                      // picker is far easier on mobile than Radix's scroll-arrow dropdown.
+                      <select
+                        id="state"
                         value={shippingAddress.state}
-                        onValueChange={(value) => setShippingAddress({ ...shippingAddress, state: value })}
+                        onChange={(e) => setShippingAddress({ ...shippingAddress, state: e.target.value })}
+                        disabled={ngStates.length === 0}
+                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-0 focus-visible:border-foreground disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
                       >
-                        <SelectTrigger id="state">
-                          <SelectValue placeholder={ngStates.length === 0 ? 'Loading states…' : 'Select state'} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {ngStates.map((s) => (
-                            <SelectItem key={s.code} value={s.name}>{s.name}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        <option value="" disabled>
+                          {ngStates.length === 0 ? 'Loading states…' : 'Select state'}
+                        </option>
+                        {ngStates.map((s) => (
+                          <option key={s.code} value={s.name}>{s.name}</option>
+                        ))}
+                      </select>
                     ) : (
                       <Input
                         id="state"
