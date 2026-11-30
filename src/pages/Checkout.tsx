@@ -11,7 +11,8 @@ import { useCurrency, getPaymentPlan } from '@/contexts/CurrencyContext';
 import { useLiveExchangeRates } from '@/hooks/useLiveExchangeRate';
 import { createStripeCheckout, redirectToStripeCheckout } from '@/lib/stripe';
 import { initializePaystackTransaction } from '@/lib/paystack';
-import { getDHLRates, formatDeliveryEstimate } from '@/lib/dhl';
+// DHL temporarily disabled at checkout — re-import alongside re-enabling the rate fetch below.
+// import { getDHLRates, formatDeliveryEstimate } from '@/lib/dhl';
 import { getTopshipRates } from '@/lib/topship';
 import { Loader2, Package, Truck, Tag } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -131,15 +132,18 @@ const Checkout = () => {
         quantity: item.quantity,
       }));
 
-      // Quote both providers in parallel — one failing shouldn't hide the other's rates.
-      const [dhlResult, topshipResult] = await Promise.allSettled([
-        getDHLRates({
-          destinationCountry: shippingAddress.country,
-          destinationPostalCode: shippingAddress.postalCode || undefined,
-          destinationCity: shippingAddress.city || undefined,
-          destinationAddressLine1: shippingAddress.address || undefined,
-          items: cartItems,
-        }),
+      // NOTE: DHL is temporarily disabled at checkout — only Topship rates are shown for now.
+      // The DHL code below is left commented (not deleted) so it can be switched back on:
+      // uncomment the getDHLRates call + the DHL result branch, and restore `dhlResult` in the
+      // destructuring and the `combined.length === 0` reason check further down.
+      const [/* dhlResult, */ topshipResult] = await Promise.allSettled([
+        // getDHLRates({
+        //   destinationCountry: shippingAddress.country,
+        //   destinationPostalCode: shippingAddress.postalCode || undefined,
+        //   destinationCity: shippingAddress.city || undefined,
+        //   destinationAddressLine1: shippingAddress.address || undefined,
+        //   items: cartItems,
+        // }),
         getTopshipRates({
           destinationCountry: shippingAddress.country,
           destinationCity: shippingAddress.city,
@@ -149,20 +153,20 @@ const Checkout = () => {
 
       const combined: CheckoutShippingRate[] = [];
 
-      if (dhlResult.status === 'fulfilled') {
-        for (const rate of dhlResult.value.rates) {
-          combined.push({
-            provider: 'dhl',
-            code: rate.productCode,
-            name: rate.productName,
-            totalPrice: rate.totalPrice,
-            durationLabel: `Estimated: ${formatDeliveryEstimate(rate.estimatedDeliveryDays)}`,
-            secondaryLabel: `${rate.estimatedDeliveryDays} ${rate.estimatedDeliveryDays === 1 ? 'day' : 'days'}`,
-          });
-        }
-      } else {
-        console.error('Error fetching DHL rates:', dhlResult.reason);
-      }
+      // if (dhlResult.status === 'fulfilled') {
+      //   for (const rate of dhlResult.value.rates) {
+      //     combined.push({
+      //       provider: 'dhl',
+      //       code: rate.productCode,
+      //       name: rate.productName,
+      //       totalPrice: rate.totalPrice,
+      //       durationLabel: `Estimated: ${formatDeliveryEstimate(rate.estimatedDeliveryDays)}`,
+      //       secondaryLabel: `${rate.estimatedDeliveryDays} ${rate.estimatedDeliveryDays === 1 ? 'day' : 'days'}`,
+      //     });
+      //   }
+      // } else {
+      //   console.error('Error fetching DHL rates:', dhlResult.reason);
+      // }
 
       if (topshipResult.status === 'fulfilled') {
         for (const rate of topshipResult.value.rates) {
@@ -185,7 +189,7 @@ const Checkout = () => {
       if (combined.length > 0) {
         setSelectedShippingRate(combined[0]); // cheapest overall
       } else {
-        const reason = dhlResult.status === 'rejected' ? dhlResult.reason : topshipResult.status === 'rejected' ? topshipResult.reason : null;
+        const reason = topshipResult.status === 'rejected' ? topshipResult.reason : null;
         toast({
           title: 'Shipping rates unavailable',
           description: (reason as any)?.message || 'Could not calculate shipping. Please try again.',
