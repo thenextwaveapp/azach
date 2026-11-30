@@ -679,7 +679,7 @@ const Checkout = () => {
                     <div className="p-6 bg-destructive/10 border border-destructive/30 rounded-lg text-center text-destructive">
                       <Package className="w-8 h-8 mx-auto mb-2 opacity-70" />
                       <p className="font-medium">No delivery options for this location</p>
-                      <p className="text-sm mt-1">We can’t ship to this address yet. Please try a different city or address — you can’t continue to payment until a delivery option is available.</p>
+                      <p className="text-sm mt-1">We can’t ship to this address yet. Please try a different city or address.</p>
                     </div>
                   ) : (
                     <div className="p-6 bg-muted rounded-lg text-center text-muted-foreground">
