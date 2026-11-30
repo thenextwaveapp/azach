@@ -531,6 +531,33 @@ const Checkout = () => {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
+                    <Label htmlFor="state">State/Province *</Label>
+                    {shippingAddress.country === 'NG' ? (
+                      // Nigeria: lock to Topship's state list.
+                      <Select
+                        value={shippingAddress.state}
+                        onValueChange={(value) => setShippingAddress({ ...shippingAddress, state: value })}
+                      >
+                        <SelectTrigger id="state">
+                          <SelectValue placeholder={ngStates.length === 0 ? 'Loading states…' : 'Select state'} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {ngStates.map((s) => (
+                            <SelectItem key={s.code} value={s.name}>{s.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Input
+                        id="state"
+                        value={shippingAddress.state}
+                        onChange={(e) => setShippingAddress({ ...shippingAddress, state: e.target.value })}
+                        placeholder="Lagos"
+                        required
+                      />
+                    )}
+                  </div>
+                  <div>
                     <Label htmlFor="city">City *</Label>
                     {shippingAddress.country === 'NG' ? (
                       // Nigeria: lock to Topship's city list (searchable) so we send an exact match.
@@ -586,33 +613,6 @@ const Checkout = () => {
                         id="city"
                         value={shippingAddress.city}
                         onChange={(e) => setShippingAddress({ ...shippingAddress, city: e.target.value })}
-                        placeholder="Lagos"
-                        required
-                      />
-                    )}
-                  </div>
-                  <div>
-                    <Label htmlFor="state">State/Province *</Label>
-                    {shippingAddress.country === 'NG' ? (
-                      // Nigeria: lock to Topship's state list.
-                      <Select
-                        value={shippingAddress.state}
-                        onValueChange={(value) => setShippingAddress({ ...shippingAddress, state: value })}
-                      >
-                        <SelectTrigger id="state">
-                          <SelectValue placeholder={ngStates.length === 0 ? 'Loading states…' : 'Select state'} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {ngStates.map((s) => (
-                            <SelectItem key={s.code} value={s.name}>{s.name}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <Input
-                        id="state"
-                        value={shippingAddress.state}
-                        onChange={(e) => setShippingAddress({ ...shippingAddress, state: e.target.value })}
                         placeholder="Lagos"
                         required
                       />
